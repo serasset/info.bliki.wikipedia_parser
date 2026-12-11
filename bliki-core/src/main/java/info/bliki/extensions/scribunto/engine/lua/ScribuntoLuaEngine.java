@@ -664,7 +664,15 @@ public class ScribuntoLuaEngine extends ScribuntoEngineBase implements MwInterfa
     return new OneArgFunction() {
       @Override
       public LuaValue call(LuaValue arg) {
-        return TRUE;
+        // Must be false for unknown ids (e.g. nil, the parent of the top frame), as in Scribunto,
+        // otherwise frame:getParent() never returns nil
+        if (!arg.isstring()) {
+          return FALSE;
+        }
+        final String id = arg.tojstring();
+        return valueOf("empty".equals(id) || "current".equals(id)
+            || ("parent".equals(id) && currentFrame != null && currentFrame.getParent() != null)
+            || childFrames.containsKey(id));
       }
     };
   }

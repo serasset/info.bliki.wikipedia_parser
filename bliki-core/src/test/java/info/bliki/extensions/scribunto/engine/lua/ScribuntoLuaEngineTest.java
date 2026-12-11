@@ -12,6 +12,7 @@ import org.junit.Test;
 import org.luaj.vm2.LuaError;
 import org.mockito.Mock;
 
+import java.util.HashMap;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -98,5 +99,24 @@ public class ScribuntoLuaEngineTest {
         } catch (LuaError e) {
             // expected
         }
+    }
+
+    @Test public void testGetParentReturnsNilAboveTopFrame() throws Exception {
+        when(model.getRawWikiContent(any(ParsedPageName.class), anyMap())).thenReturn(
+            "return {" +
+            "   test_function = function(frame) " +
+            "      local titles = {} " +
+            "      while frame do table.insert(titles, frame:getTitle()); frame = frame:getParent() end " +
+            "      return table.concat(titles, '|') " +
+            "   end " +
+            "}");
+
+        ScribuntoModule module = subject.fetchModuleFromParser("testModule");
+        Frame parent = new Frame(new ParsedPageName(model.getNamespace().getTemplate(), "parent", true),
+            new HashMap<String, String>(), null, false);
+        Frame current = parent.newChild(new ParsedPageName(model.getNamespace().getModule(), "testModule", true),
+            new HashMap<String, String>(), false);
+
+        assertThat(module.invoke("test_function", current)).isEqualTo("Module:testModule|Template:parent");
     }
 }
