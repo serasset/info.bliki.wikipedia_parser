@@ -542,6 +542,54 @@ public class StringToTimeTest {
     assertThat(ref.get(Calendar.MONTH)).isEqualTo(Calendar.JANUARY);
   }
 
+  /**
+   * Dates found in Wiktionary quotation templates, accepted by MediaWiki (PHP DateTime, checked
+   * with {{#time:}} on en.wiktionary), with the date MediaWiki parses them to.
+   */
+  @Test
+  public void testWiktionaryDatesAcceptedByMediaWiki() {
+    String[][] cases = {
+        // abbreviated month with a period
+        {"Nov. 2, 1999", "1999-11-02"}, {"Dec. 20, 2025", "2025-12-20"}, {"Nov. 2 1999", "1999-11-02"},
+        {"Oct. 16 1843", "1843-10-16"}, {"29 Aug. 2011", "2011-08-29"}, {"7 Jan. 2010", "2010-01-07"},
+        {"17 jan. 2014", "2014-01-17"}, {"Sept. 10 2012", "2012-09-10"}, {"27 Sept. 1893", "1893-09-27"},
+        {"Nov. 1912", "1912-11-01"}, {"Nov.12, 1996", "1996-11-12"}, {"Dec. 9, 2024.", "2024-12-09"},
+        // ordinal suffixes
+        {"29th June 2010", "2010-06-29"}, {"1st November 2020", "2020-11-01"}, {"31st Dec 2025", "2025-12-31"},
+        {"Aug 10th 2000", "2000-08-10"}, {"July 1st 2002", "2002-07-01"}, {"September 22nd 2012", "2012-09-22"},
+        {"July 23rd 2015", "2015-07-23"}, {"July 21st, 2021", "2021-07-21"},
+        // leading day of week
+        {"Tue 23 Sep 2025", "2025-09-23"}, {"Tuesday, July 13, 1920", "1920-07-13"},
+        {"Mon 30 Jun 2025", "2025-06-30"},
+        // spacing and punctuation
+        {"17 Sept  2024", "2024-09-17"}, {"30  Apr 77", "1977-04-30"}, {"October 30,2014", "2014-10-30"},
+        {"May 9,2017", "2017-05-09"}, {"October 19. 2019", "2019-10-19"}, {"27. November 1844", "1844-11-27"},
+        {"May14, 2024", "2024-05-14"}, {"January20, 2010", "2010-01-20"}, {"Nov11 2026", "2026-11-11"},
+        {"July1975", "1975-07-01"},
+        // non-breaking space: MediaWiki misreads it, the sensible reading is kept
+        {"17 Sept 2024", "2024-09-17"},
+        // year-month-day with a month name, day-month-year with hyphens, short year-month
+        {"2022-Aug-24", "2022-08-24"}, {"2022-July-01", "2022-07-01"}, {"8-Mar-87", "1987-03-08"},
+        {"28-Feb-2013.", "2013-02-28"}, {"Wed, 14-Nov-84", "1984-11-14"}, {"1992-1", "1992-01-01"},
+        // MediaWiki reads the year as a time of the current year here; the sensible reading is kept
+        {"18 December, 2018", "2018-12-18"}, {"3 May, 2008", "2008-05-03"},
+        // with a time
+        {"16:28, 11 August 2023 (UTC)", "2023-08-11 16:28"}, {"09:48, 17 February 2024 (UTC)", "2024-02-17 09:48"},
+        {"1 Jan 2020 12:00", "2020-01-01 12:00"}, {"Jan 1, 2020, 12:00", "2020-01-01 12:00"},
+        {"Sat, 22 Sep 2001 22:12:03 GMT", "2001-09-22 22:12"},
+    };
+    java.util.List<String> failures = new java.util.ArrayList<>();
+    for (String[] c : cases) {
+      Object date = StringToTime.date(c[0], now());
+      String pattern = c[1].length() > 10 ? "yyyy-MM-dd HH:mm" : "yyyy-MM-dd";
+      String actual = date instanceof Date ? new SimpleDateFormat(pattern).format((Date) date) : "unparsed";
+      if (!c[1].equals(actual)) {
+        failures.add("'" + c[0] + "' -> " + actual + " (expected " + c[1] + ")");
+      }
+    }
+    assertThat(failures).isEmpty();
+  }
+
   private Date now() {
     return new Date(0);
   }

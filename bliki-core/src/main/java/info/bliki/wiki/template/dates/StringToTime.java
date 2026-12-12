@@ -175,12 +175,16 @@ public class StringToTime extends Date {
       // e.g., 1981-10-26
       new PatternAndFormat(Pattern.compile("\\d{4}\\-\\d{1,2}\\-\\d{1,2}"), new Format("y-M-d")),
 
-      // e.g., 15-Jul-83, 15-Jul-1983
-      new PatternAndFormat(Pattern.compile("\\d{2}\\-[a-z]+\\-\\d{1,2}", Pattern.CASE_INSENSITIVE),
+      // e.g., 15-Jul-83, 15-Jul-1983, 8-Mar-87
+      new PatternAndFormat(Pattern.compile("\\d{1,2}\\-[a-z]+\\-(\\d{2}|\\d{4})", Pattern.CASE_INSENSITIVE),
           new Format("d-MMM-y")),
 
-      // e.g., 1981-10
-      new PatternAndFormat(Pattern.compile("\\d{4}\\-\\d{2}"), new Format("yyyy-MM")),
+      // e.g., 2022-Aug-24, 2022-July-01
+      new PatternAndFormat(Pattern.compile("\\d{4}\\-[a-z]+\\-\\d{1,2}", Pattern.CASE_INSENSITIVE),
+          new Format("y-MMM-d")),
+
+      // e.g., 1981-10, 1992-1
+      new PatternAndFormat(Pattern.compile("\\d{4}\\-\\d{1,2}"), new Format("yyyy-M")),
 
       // e.g., October or Oct
       new PatternAndFormat(
@@ -337,7 +341,7 @@ public class StringToTime extends Date {
       if (dateTimeString == null) {
         return Boolean.FALSE;
       } else {
-        String trimmed = StringUtils.strip(String.valueOf(dateTimeString), " \t\n\f\r\u001C\u001D\u001E\u001F\u000B,.");
+        String trimmed = normalize(StringUtils.strip(String.valueOf(dateTimeString), " \t\n\f\r\u001C\u001D\u001E\u001F\u000B,."));
         // String trimmed = String.valueOf(dateTimeString).trim();
         for (PatternAndFormat paf : known) {
           Matcher m = paf.matches(trimmed);
@@ -360,6 +364,44 @@ public class StringToTime extends Date {
         throw new StringToTimeException(dateTimeString, e);
       }
     }
+  }
+
+  private static final String MONTHS =
+      "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sept?(?:ember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)";
+  private static final int CI = Pattern.CASE_INSENSITIVE;
+
+  /**
+   * Rewrites forms accepted by PHP's DateTime (hence by MediaWiki) into forms recognized by the
+   * {@link #known} patterns. Each pair is (pattern, replacement), applied in order.
+   */
+  private static final Object[][] normalizations = {
+      // non-breaking spaces, first as the rules below match \s (MediaWiki misreads them)
+      {Pattern.compile("\\u00A0"), " "},
+      // time zone suffix, e.g., "16:28, 11 August 2023 (UTC)", "22 Sep 2001 22:12:03 GMT"
+      {Pattern.compile("\\s*\\(?\\b(?:UTC|GMT)\\)?$"), ""},
+      // leading day of week, e.g., "Tue 23 Sep 2025", "Tuesday, July 13, 1920", "Wed, 14-Nov-84"
+      {Pattern.compile("^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*\\.?,?\\s+(?=\\d|" + MONTHS + "\\b)", CI), ""},
+      // leading time, e.g., "16:28, 11 August 2023" -> "11 August 2023 16:28"
+      {Pattern.compile("^(\\d{1,2}:\\d{2}(?::\\d{2})?),\\s*(\\d.+)$"), "$2 $1"},
+      // abbreviation period or missing space after a month, e.g., "Nov. 2", "Nov.12", "May14", "July1975"
+      {Pattern.compile("\\b(" + MONTHS + ")(?:\\.\\s*|(?=\\d))", CI), "$1 "},
+      // ordinal suffixes, e.g., "29th June", "July 1st"
+      {Pattern.compile("\\b(\\d{1,2})(?:st|nd|rd|th)\\b", CI), "$1"},
+      // period after a day, e.g., "27. November 1844", "October 19. 2019"
+      {Pattern.compile("\\b(\\d{1,2})\\.\\s+"), "$1 "},
+      // missing space after a comma, e.g., "October 30,2014"
+      {Pattern.compile(",(?=\\d)"), ", "},
+      // comma between a month name and the year, e.g., "18 December, 2018"
+      {Pattern.compile("([a-z]),\\s*(\\d{4})\\b", CI), "$1 $2"},
+      {Pattern.compile("\\s+"), " "},
+  };
+
+  static String normalize(String dateTimeString) {
+    String s = dateTimeString;
+    for (Object[] n : normalizations) {
+      s = ((Pattern) n[0]).matcher(s).replaceAll((String) n[1]);
+    }
+    return s.trim();
   }
 
   private static ParserResult getParserResult(String trimmedDateTimeString, Date now)
