@@ -27,6 +27,9 @@ public class ScribuntoLuaModule implements ScribuntoModule {
 
     @Override public String invoke(String functionName, Frame frame) throws ScribuntoException {
         final LuaValue function = getEngine().loadFunction(functionName, prototype, frame);
+        if (function == null || function.isnil()) {
+            throw new AssertionError("luaFunction is nil: " + pageName() + "." + functionName);
+        }
 
         final long execStart = System.currentTimeMillis();
         final String result = getEngine().executeFunctionChunk(function, frame);

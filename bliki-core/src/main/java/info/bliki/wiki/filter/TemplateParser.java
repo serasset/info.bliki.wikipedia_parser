@@ -34,6 +34,18 @@ public class TemplateParser extends AbstractParser {
     private static final int SUBST_LENGTH = SUBST.length();
     private static final int SAFESUBST_LENGTH = SAFESUBST.length();
 
+    /**
+     * Parameter values are substituted textually into the template body before its template calls
+     * are split into arguments. To keep an <code>=</code> coming from a value from being taken as a
+     * named argument separator (MediaWiki never does that), it is replaced by this Unicode
+     * noncharacter during substitution and restored once arguments are split.
+     */
+    public static final char EQ_SENTINEL = '﷐';
+
+    public static String restoreSentinels(String s) {
+        return s.indexOf(EQ_SENTINEL) < 0 ? s : s.replace(EQ_SENTINEL, '=');
+    }
+
     protected static Logger logger = LoggerFactory.getLogger(TemplateParser.class);
 
     private final boolean fParseOnlySignature;
@@ -164,7 +176,7 @@ public class TemplateParser extends AbstractParser {
         parsePreprocessRecursive(startIndex, rawWikitext, wikiModel, sb, renderTemplate, false, templateParameterMap);
 
         if (parseOnlySignature) {
-            writer.append(sb);
+            writer.append(restoreSentinels(sb.toString()));
             return;
         }
 
@@ -204,7 +216,7 @@ public class TemplateParser extends AbstractParser {
                     }
                 }
             }
-            writer.append(sb);
+            writer.append(restoreSentinels(sb.toString()));
         } catch (Exception | Error e) {
             handleParserError(e, wikiModel.getPageName(), writer);
         } finally {
@@ -967,14 +979,14 @@ public class TemplateParser extends AbstractParser {
                         if (parameter != null) {
                             StringBuilder buf = new StringBuilder(value.length());
                             TemplateParser.parseRecursive(value, wikiModel, buf, false, false);
-                            value = Util.trimNewlineRight(buf.toString());
-                            namedParameterMap.put(parameter, value);
+                            value = restoreSentinels(Util.trimNewlineRight(buf.toString()));
+                            namedParameterMap.put(restoreSentinels(parameter), value);
                         } else {
                             // whitespace characters are not automatically stripped from the
                             // start and end of unnamed parameters!
                             StringBuilder buf = new StringBuilder(value.length());
                             TemplateParser.parseRecursive(value, wikiModel, buf, false, false);
-                            unnamedParams.add(buf.toString());
+                            unnamedParams.add(restoreSentinels(buf.toString()));
                         }
                     } finally {
                         wikiModel.setParameterParsingMode(parameterParsingMode);
@@ -1135,7 +1147,7 @@ public class TemplateParser extends AbstractParser {
                             scanner1.setModel(fWikiModel);
                             recursiveResult = scanner1.replaceTemplateParameters(templateParameters, curlyBraceOffset);
                             if (recursiveResult != null) {
-                                parameterString = recursiveResult.toString();
+                                parameterString = restoreSentinels(recursiveResult.toString());
                             }
 
                             String value = null;
@@ -1164,11 +1176,9 @@ public class TemplateParser extends AbstractParser {
                                     } else {
                                         recursiveResult = scanner2.replaceTemplateParameters(null, curlyBraceOffset);
                                     }
-                                    if (recursiveResult != null) {
-                                        buffer.append(recursiveResult);
-                                    } else {
-                                        buffer.append(value);
-                                    }
+                                    String substituted = recursiveResult != null ? recursiveResult.toString() : value;
+                                    // defaults are wikitext of the body, only passed values are protected
+                                    buffer.append(isDefaultValue ? substituted : substituted.replace('=', EQ_SENTINEL));
                                     bufferStart = fScannerPosition;
                                 }
                             }

@@ -40,8 +40,9 @@ public class Invoke extends AbstractTemplateFunction {
             throw new AssertionError("no scribuntoEngine defined");
         }
 
-        final String moduleName   = parts.get(0).trim();  // TODO trim( $frame->expand( $args[0] ) );
-        final String functionName = parts.get(1).trim();  // TODO trim( $frame->expand( $args[1] ) );
+        // trim( $frame->expand( $args[0|1] ) ): names may be computed (e.g. with #switch)
+        final String moduleName   = isSubst ? parts.get(0).trim() : parseTrim(parts.get(0), model);
+        final String functionName = isSubst ? parts.get(1).trim() : parseTrim(parts.get(1), model);
 
         Frame parent = model.getFrame();
         try {

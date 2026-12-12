@@ -92,6 +92,6 @@ public class Safesubst extends AbstractTemplateFunction {
         } catch (IOException e) {
             e.printStackTrace();
         }
-        return Utils.trimNewlineLeft(buf.toString());
+        return Utils.trimNewlineLeft(TemplateParser.restoreSentinels(buf.toString()));
     }
 }
