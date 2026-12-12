@@ -6,6 +6,7 @@ import org.junit.Test;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Date;
+import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.Assert.assertEquals;
@@ -421,8 +422,10 @@ public class StringToTimeTest {
     final Object date2 = StringToTime.date("22 February 1735+11 day");
     assertThat(date1).isInstanceOf(Date.class);
     assertThat(date2).isInstanceOf(Date.class);
-    assertThat(SimpleDateFormat.getInstance().format(date1)).isEqualTo("3/5/35, 12:00 AM");
-    assertThat(SimpleDateFormat.getInstance().format(date2)).isEqualTo("3/5/35, 12:00 AM");
+    // explicit pattern and locale: SimpleDateFormat.getInstance() output depends on the JVM default locale
+    final SimpleDateFormat format = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT);
+    assertThat(format.format(date1)).isEqualTo("1735-03-05 00:00");
+    assertThat(format.format(date2)).isEqualTo("1735-03-05 00:00");
     //assertThat(((Date) date1).toString()).isEqualTo("Sat Mar 05 00:00:00 CET 1735");
     //assertThat(((Date) date2).toString()).isEqualTo("Sat Mar 05 00:00:00 CET 1735");
     assertThat((Date) date1).isEqualTo((Date) date2);
