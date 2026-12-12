@@ -108,7 +108,7 @@
             <dependency>
                 <groupId>org.luaj</groupId>
                 <artifactId>luaj-jse</artifactId>
-                <version>3.0.6-GS</version>
+                <version>3.0.7-GS</version>
             </dependency>
 
             <dependency>
