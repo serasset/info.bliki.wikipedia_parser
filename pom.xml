@@ -154,8 +154,16 @@
 
             <dependency>
                 <groupId>org.mockito</groupId>
-                <artifactId>mockito-all</artifactId>
-                <version>1.10.17</version>
+                <artifactId>mockito-core</artifactId>
+                <version>5.25.0</version>
+                <scope>test</scope>
+            </dependency>
+
+            <!-- assertj-core pulls an older byte-buddy that does not support Java 25; keep it in line with mockito-core -->
+            <dependency>
+                <groupId>net.bytebuddy</groupId>
+                <artifactId>byte-buddy</artifactId>
+                <version>1.18.17</version>
                 <scope>test</scope>
             </dependency>
 
@@ -269,13 +277,28 @@
                 </configuration>
             </plugin-->
 
+            <!-- Exposes ${org.mockito:mockito-core:jar} so surefire can load Mockito as a java agent -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <version>3.8.1</version>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>properties</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.5.2</version>
                 <configuration>
+                    <!-- Mockito's inline mock maker must be loaded as an agent: JDK 21+ warns on self-attach and future JDKs will block it -->
                     <!--suppress UnresolvedMavenProperty -->
-                    <argLine>${argLine} -Dio.netty.leakDetectionLevel=simple -Dfile.encoding=UTF-8</argLine>
+                    <argLine>${argLine} -javaagent:${org.mockito:mockito-core:jar} -Dio.netty.leakDetectionLevel=simple -Dfile.encoding=UTF-8</argLine>
                     <!--<excludedGroups>info.bliki.annotations.IntegrationTest</excludedGroups>-->
                 </configuration>
             </plugin>
@@ -283,7 +306,7 @@
             <plugin>
                 <groupId>org.jacoco</groupId>
                 <artifactId>jacoco-maven-plugin</artifactId>
-                <version>0.8.12</version>
+                <version>0.8.16</version>
                 <executions>
                     <execution>
                         <goals>

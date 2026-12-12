@@ -1,33 +1,72 @@
 package info.bliki.api;
 
+import com.sun.net.httpserver.HttpsConfigurator;
+import com.sun.net.httpserver.HttpsServer;
+import org.junit.After;
 import org.junit.Before;
-import org.junit.Ignore;
-import org.junit.Rule;
 import org.junit.Test;
-import software.betamax.ConfigurationBuilder;
-import software.betamax.junit.Betamax;
-import software.betamax.junit.RecorderRule;
 
+import javax.net.ssl.KeyManagerFactory;
+import javax.net.ssl.SSLContext;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.security.KeyStore;
 import java.util.Collections;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.MockitoAnnotations.initMocks;
-import static software.betamax.TapeMode.READ_ONLY;
-import static software.betamax.TapeMode.READ_SEQUENTIAL;
 
-// FIXME GS Ignoring this test as the betamax does not seem to work with jdk11
-@Ignore
+/**
+ * Runs the connector against a local HTTPS server that answers every request with a canned
+ * MediaWiki API response from src/test/resources/api (recorded from the live API in 2015).
+ */
 public class ConnectorTest {
+    private static final char[] KEYSTORE_PASSWORD = "changeit".toCharArray();
+
     private Connector subject;
+    private HttpsServer server;
+    private String apiUrl;
+    private volatile byte[] responseBody = new byte[0];
 
-    @Rule public RecorderRule recorder = new RecorderRule(new ConfigurationBuilder().sslEnabled(true).build());
-    private User anonUser;
-
-    @Before public void before() {
+    @Before public void before() throws Exception {
         subject = new TestUser.TestConnector();
-        anonUser = new User(null, null, "https://en.wiktionary.org/w/api.php");
-        initMocks(this);
+        server = HttpsServer.create(new InetSocketAddress("localhost", 0), 0);
+        server.setHttpsConfigurator(new HttpsConfigurator(sslContext()));
+        server.createContext("/", exchange -> {
+            try (InputStream in = exchange.getRequestBody()) {
+                while (in.read() != -1) { /* drain the request */ }
+            }
+            exchange.getResponseHeaders().set("Content-Type", "text/xml; charset=utf-8");
+            exchange.sendResponseHeaders(200, responseBody.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(responseBody);
+            }
+        });
+        server.start();
+        apiUrl = "https://localhost:" + server.getAddress().getPort() + "/w/api.php";
+    }
+
+    @After public void after() {
+        server.stop(0);
+    }
+
+    private static SSLContext sslContext() throws Exception {
+        KeyStore keyStore = KeyStore.getInstance("PKCS12");
+        try (InputStream in = ConnectorTest.class.getResourceAsStream("/api/localhost.p12")) {
+            keyStore.load(in, KEYSTORE_PASSWORD);
+        }
+        KeyManagerFactory kmf = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
+        kmf.init(keyStore, KEYSTORE_PASSWORD);
+        SSLContext context = SSLContext.getInstance("TLS");
+        context.init(kmf.getKeyManagers(), null, null);
+        return context;
+    }
+
+    private void respondWith(String resource) throws Exception {
+        responseBody = Files.readAllBytes(Paths.get(getClass().getResource("/api/" + resource).toURI()));
     }
 
     @Test public void testLoginAsAnonymous() {
@@ -36,16 +75,16 @@ public class ConnectorTest {
         assertThat(result).isSameAs(user);
     }
 
-    @Betamax(tape="loginWithUsernameFailed", mode = READ_SEQUENTIAL)
     @Test public void testLoginWithUsernameFailure() throws Exception {
-        User user = new User("someUser", "somePassword", "https://meta.wikimedia.org/w/api.php");
+        respondWith("loginWithUsernameFailed.xml");
+        User user = new User("someUser", "somePassword", apiUrl);
         User result = subject.login(user);
         assertThat(result).isNull();
     }
 
-    @Betamax(tape = "loginWithUsernameSuccess", mode = READ_SEQUENTIAL)
     @Test public void testLoginWithUsernameSuccess() throws Exception {
-        User user = new User("jberkel", "testing", "https://en.wiktionary.org/w/api.php");
+        respondWith("loginWithUsernameSuccess.xml");
+        User user = new User("jberkel", "testing", apiUrl);
         User result = subject.login(user);
 
         assertThat(result).isNotNull();
@@ -54,8 +93,9 @@ public class ConnectorTest {
         assertThat(result.getUserid()).isEqualTo("1580588");
     }
 
-    @Betamax(tape = "queryContentFoo", mode = READ_ONLY)
     @Test public void testQueryContent() throws Exception {
+        respondWith("queryContentFoo.xml");
+        User anonUser = new User(null, null, apiUrl);
         List<Page> pages = subject.queryContent(anonUser, Collections.singletonList("foo"));
         assertThat(pages).hasSize(1);
 
