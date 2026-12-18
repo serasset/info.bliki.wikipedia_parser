@@ -5,10 +5,10 @@ import info.bliki.wiki.namespaces.Namespace.NamespaceValue;
 import org.junit.Before;
 import org.junit.Test;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
-import static info.bliki.wiki.namespaces.INamespace.NamespaceCode.*;
-import static info.bliki.wiki.namespaces.INamespace.NamespaceCode.CITATIONS_NAMESPACE_KEY;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
@@ -25,15 +25,15 @@ public class NamespaceTest {
     }
 
     /**
-     * Checks whether all content spaces are set.
+     * Checks whether all core namespaces exist and have a content space.
      */
     @Test public void testEnsureContentSpacesNotNull() {
         Namespace namespaceObj = new Namespace();
         for (NamespaceCode nsCode : NamespaceCode.values()) {
             NamespaceValue ns = namespaceObj.getNamespaceByNumber(nsCode.code);
-            if (!ns.getCanonicalName().equals(namespace.TOPIC.getCanonicalName())) {
-                assertThat(ns.getContentspace()).isNotNull();
-            }
+            assertThat(ns).isNotNull();
+            assertThat(ns.getCode()).isEqualTo(nsCode);
+            assertThat(ns.getContentspace()).isNotNull();
         }
     }
 
@@ -44,35 +44,25 @@ public class NamespaceTest {
         assertThat(namespace.getNamespace("Project")).isEqualTo(namespace.PROJECT);
         assertThat(namespace.getNamespace("Project_talk")).isEqualTo(namespace.PROJECT_TALK);
         assertThat(namespace.getNamespace("Project talk")).isEqualTo(namespace.PROJECT_TALK);
-        assertThat(namespace.getNamespace("Wiktionary")).isEqualTo(namespace.PROJECT);
-        assertThat(namespace.getNamespace("Wiktionary_talk")).isEqualTo(namespace.PROJECT_TALK);
-        assertThat(namespace.getNamespace("Wiktionary talk")).isEqualTo(namespace.PROJECT_TALK);
+        assertThat(namespace.getNamespace("WP")).isEqualTo(namespace.PROJECT);
         assertThat(namespace.getNamespace("WT")).isEqualTo(namespace.PROJECT_TALK);
+        // wiki specific names are no longer built in
+        assertThat(namespace.getNamespace("Wiktionary")).isNull();
     }
 
     @Test public void testTalkspace001() {
         assertThat(namespace.getTalkspace("Meta")).isEqualTo(namespace.PROJECT_TALK);
         assertThat(namespace.getTalkspace("Meta_talk")).isEqualTo(namespace.PROJECT_TALK);
-        assertThat(namespace.getTalkspace("Meta talk")).isEqualTo(namespace.PROJECT_TALK);
         assertThat(namespace.getTalkspace("Project")).isEqualTo(namespace.PROJECT_TALK);
-        assertThat(namespace.getTalkspace("Project_talk")).isEqualTo(namespace.PROJECT_TALK);
         assertThat(namespace.getTalkspace("Project talk")).isEqualTo(namespace.PROJECT_TALK);
-        assertThat(namespace.getTalkspace("Wiktionary")).isEqualTo(namespace.PROJECT_TALK);
-        assertThat(namespace.getTalkspace("Wiktionary_talk")).isEqualTo(namespace.PROJECT_TALK);
-        assertThat(namespace.getTalkspace("Wiktionary talk")).isEqualTo(namespace.PROJECT_TALK);
         assertThat(namespace.getTalkspace("WT")).isEqualTo(namespace.PROJECT_TALK);
     }
 
     @Test public void testContentspace001() {
         assertThat(namespace.getContentspace("Meta")).isEqualTo(namespace.PROJECT);
         assertThat(namespace.getContentspace("Meta_talk")).isEqualTo(namespace.PROJECT);
-        assertThat(namespace.getContentspace("Meta talk")).isEqualTo(namespace.PROJECT);
         assertThat(namespace.getContentspace("Project")).isEqualTo(namespace.PROJECT);
-        assertThat(namespace.getContentspace("Project_talk")).isEqualTo(namespace.PROJECT);
         assertThat(namespace.getContentspace("Project talk")).isEqualTo(namespace.PROJECT);
-        assertThat(namespace.getContentspace("Wiktionary")).isEqualTo(namespace.PROJECT);
-        assertThat(namespace.getContentspace("Wiktionary_talk")).isEqualTo(namespace.PROJECT);
-        assertThat(namespace.getContentspace("Wiktionary talk")).isEqualTo(namespace.PROJECT);
         assertThat(namespace.getContentspace("WT")).isEqualTo(namespace.PROJECT);
     }
 
@@ -96,55 +86,10 @@ public class NamespaceTest {
         assertThat(namespace.getNamespace("MOD")).isEqualTo(namespace.MODULE);
     }
 
-    @Test public void testPortalNamespace() {
-        assertThat(namespace.getNamespace("Portal")).isEqualTo(namespace.PORTAL);
-        assertThat(namespace.getContentspace("Portal_talk")).isEqualTo(namespace.PORTAL);
-        assertThat(namespace.getNamespace("Portal_talk")).isEqualTo(namespace.PORTAL_TALK);
-        assertThat(namespace.getNamespace("Appendix")).isEqualTo(namespace.PORTAL);
-        assertThat(namespace.getContentspace("Appendix_talk")).isEqualTo(namespace.PORTAL);
-        assertThat(namespace.getNamespace("Appendix_talk")).isEqualTo(namespace.PORTAL_TALK);
-        assertThat(namespace.getNamespace("AP")).isEqualTo(namespace.PORTAL);
-    }
-
-    @Test public void testBookNamespace() {
-        assertThat(namespace.getNamespace("Book")).isEqualTo(namespace.BOOK);
-        assertThat(namespace.getContentspace("Book_talk")).isEqualTo(namespace.BOOK);
-        assertThat(namespace.getNamespace("Book_talk")).isEqualTo(namespace.BOOK_TALK);
-        assertThat(namespace.getNamespace("Transwiki")).isEqualTo(namespace.BOOK);
-        assertThat(namespace.getContentspace("Transwiki_talk")).isEqualTo(namespace.BOOK);
-        assertThat(namespace.getNamespace("Transwiki_talk")).isEqualTo(namespace.BOOK_TALK);
-    }
-
-    @Test public void testDraftNamespace() {
-        assertThat(namespace.getNamespace("Draft")).isEqualTo(namespace.DRAFT);
-        assertThat(namespace.getContentspace("Draft_talk")).isEqualTo(namespace.DRAFT);
-        assertThat(namespace.getNamespace("Draft_talk")).isEqualTo(namespace.DRAFT_TALK);
-        assertThat(namespace.getNamespace("Reconstruction")).isEqualTo(namespace.DRAFT);
-        assertThat(namespace.getContentspace("Reconstruction_talk")).isEqualTo(namespace.DRAFT);
-        assertThat(namespace.getNamespace("Reconstruction_talk")).isEqualTo(namespace.DRAFT_TALK);
-        assertThat(namespace.getNamespace("RC")).isEqualTo(namespace.DRAFT);
-    }
-
-    @Test public void testEducationProgramNamespace() {
-        assertThat(namespace.getNamespace("Education_Program")).isEqualTo(namespace.EP);
-        assertThat(namespace.getContentspace("Education_Program_talk")).isEqualTo(namespace.EP);
-        assertThat(namespace.getNamespace("Education_Program_talk")).isEqualTo(namespace.EP_TALK);
-    }
-
     @Test public void testTimedTextNamespace() {
         assertThat(namespace.getNamespace("TimedText")).isEqualTo(namespace.TIMEDTEXT);
         assertThat(namespace.getContentspace("TimedText_talk")).isEqualTo(namespace.TIMEDTEXT);
         assertThat(namespace.getNamespace("TimedText_talk")).isEqualTo(namespace.TIMEDTEXT_TALK);
-    }
-
-    @Test public void testTopicNamespace() {
-        assertThat(namespace.getNamespace("Topic")).isEqualTo(namespace.TOPIC);
-    }
-
-    @Test public void testCanonicalNamespace() throws Exception {
-        assertThat(namespace.PROJECT_TALK.getCanonicalName()).isEqualTo("Project_talk");
-        assertThat(new Namespace(Locale.GERMAN).PROJECT_TALK.getCanonicalName()).isEqualTo("Project_talk");
-        assertThat(new Namespace(Locale.FRENCH).PROJECT_TALK.getCanonicalName()).isEqualTo("Project_talk");
     }
 
     @Test public void testTemplateNamespace() {
@@ -154,55 +99,96 @@ public class NamespaceTest {
         assertThat(namespace.getContentspace("T")).isEqualTo(namespace.TEMPLATE);
     }
 
-    @Test public void testThreadNamespace() {
-        assertThat(namespace.getNamespace("Thread")).isEqualTo(namespace.THREAD);
-        assertThat(namespace.getContentspace("Thread_talk")).isEqualTo(namespace.THREAD);
-        assertThat(namespace.getNamespace("Thread_talk")).isEqualTo(namespace.THREAD_TALK);
+    @Test public void testCanonicalNamespace() throws Exception {
+        assertThat(namespace.PROJECT_TALK.getCanonicalName()).isEqualTo("Project_talk");
+        assertThat(new Namespace(Locale.GERMAN).PROJECT_TALK.getCanonicalName()).isEqualTo("Project_talk");
+        assertThat(new Namespace(Locale.FRENCH).PROJECT_TALK.getCanonicalName()).isEqualTo("Project_talk");
     }
 
-    @Test public void testSummaryNamespace() {
-        assertThat(namespace.getNamespace("Summary")).isEqualTo(namespace.SUMMARY);
-        assertThat(namespace.getContentspace("Summary_talk")).isEqualTo(namespace.SUMMARY);
-        assertThat(namespace.getNamespace("Summary_talk")).isEqualTo(namespace.SUMMARY_TALK);
+    /** The default table has the en.wikipedia specific namespaces, without Wiktionary aliases. */
+    @Test public void testDefaultWikiSpecificNamespaces() {
+        NamespaceValue portal = namespace.getNamespace("Portal");
+        assertThat(portal.getId()).isEqualTo(100);
+        assertThat(portal.getCode()).isNull();
+        assertThat(namespace.getNamespace("Portal_talk").getContentspace()).isSameAs(portal);
+        assertThat(portal.getTalkspace().getPrimaryText()).isEqualTo("Portal_talk");
+        assertThat(namespace.getNamespace("Draft").getId()).isEqualTo(118);
+        assertThat(namespace.getNamespace("Appendix")).isNull();
+        assertThat(namespace.getNamespace("Reconstruction")).isNull();
     }
 
-    @Test public void testConcordanceNamespace() {
-        assertThat(namespace.getNamespace("Concordance")).isEqualTo(namespace.CONCORDANCE);
-        assertThat(namespace.getContentspace("Concordance_talk")).isEqualTo(namespace.CONCORDANCE);
-        assertThat(namespace.getNamespace("Concordance_talk")).isEqualTo(namespace.CONCORDANCE_TALK);
+    /** Localisation: the local name is primary, the English names still resolve. */
+    @Test public void testLocalisedNames() {
+        Namespace fr = new Namespace(Locale.FRENCH);
+        assertThat(fr.getTemplate().getPrimaryText()).isEqualTo("Modèle");
+        assertThat(fr.getNamespace("Template")).isSameAs(fr.TEMPLATE);
+        assertThat(fr.getNamespace("Modèle")).isSameAs(fr.TEMPLATE);
+        assertThat(fr.getTemplate().getCanonicalName()).isEqualTo("Template");
+        assertThat(fr.TEMPLATE.makeFullPagename("X")).isEqualTo("Modèle:X");
     }
 
-    @Test public void testIndexNamespace() {
-        assertThat(namespace.getNamespace("Index")).isEqualTo(namespace.INDEX);
-        assertThat(namespace.getContentspace("Index_talk")).isEqualTo(namespace.INDEX);
-        assertThat(namespace.getNamespace("Index_talk")).isEqualTo(namespace.INDEX_TALK);
+    @Test public void testEnglishWiktionarySite() {
+        Namespace en = Namespace.forSite(Locale.ENGLISH, "enwiktionary");
+        NamespaceValue appendix = en.getNamespace("Appendix");
+        assertThat(appendix.getId()).isEqualTo(100);
+        assertThat(appendix.makeFullPagename("Glossary")).isEqualTo("Appendix:Glossary");
+        assertThat(appendix.getCanonicalName()).isEqualTo("Appendix");
+        assertThat(en.getNamespace("Appendix_talk").getId()).isEqualTo(101);
+        assertThat(en.getNamespace("Reconstruction").getId()).isEqualTo(118);
+        assertThat(en.getNamespace("Portal")).isNull();
+        assertThat(en.getNamespace("Draft")).isNull();
+        assertThat(en.getNamespace("MOS")).isNull();
+        // unknown number, created from the site table
+        NamespaceValue event = en.getNamespace("Event");
+        assertThat(event.getId()).isEqualTo(1728);
+        assertThat(event.getTalkspace().getPrimaryText()).isEqualTo("Event talk");
+        // core names keep their English aliases
+        assertThat(en.getNamespace("Project")).isSameAs(en.PROJECT);
+        assertThat(en.PROJECT.getPrimaryText()).isEqualTo("Wiktionary");
+        assertThat(en.TEMPLATE.getCanonicalName()).isEqualTo("Template");
     }
 
-    @Test public void testRhymesNamespace() {
-        assertThat(namespace.getNamespace("Rhymes")).isEqualTo(namespace.RHYMES);
-        assertThat(namespace.getContentspace("Rhymes_talk")).isEqualTo(namespace.RHYMES);
-        assertThat(namespace.getNamespace("Rhymes_talk")).isEqualTo(namespace.RHYMES_TALK);
+    @Test public void testFrenchWiktionarySite() {
+        Namespace fr = Namespace.forSite(Locale.FRENCH, "frwiktionary");
+        assertThat(fr.getNamespace("Annexe").getId()).isEqualTo(100);
+        assertThat(fr.getNamespace("Portail").getId()).isEqualTo(104);
+        assertThat(fr.getNamespace("Template")).isSameAs(fr.TEMPLATE);
+        assertThat(fr.getNamespace("Modèle")).isSameAs(fr.TEMPLATE);
+        assertThat(fr.getNamespace("Annexe").getAliases()).doesNotContain("Portail");
     }
 
-    @Test public void testThesaurusNamespace() {
-        assertThat(namespace.getNamespace("Thesaurus")).isEqualTo(namespace.THESAURUS);
-        assertThat(namespace.getContentspace("Thesaurus_talk")).isEqualTo(namespace.THESAURUS);
-        assertThat(namespace.getNamespace("Thesaurus_talk")).isEqualTo(namespace.THESAURUS_TALK);
-        assertThat(namespace.getNamespace("Wikisaurus")).isEqualTo(namespace.THESAURUS);
-        assertThat(namespace.getContentspace("Wikisaurus_talk")).isEqualTo(namespace.THESAURUS);
-        assertThat(namespace.getNamespace("Wikisaurus_talk")).isEqualTo(namespace.THESAURUS_TALK);
-        assertThat(namespace.getNamespace("WS")).isEqualTo(namespace.THESAURUS);
+    /** Code can still customise the table after the site table was applied. */
+    @Test public void testCodeLayer() {
+        Namespace en = Namespace.forSite(Locale.ENGLISH, "enwiktionary");
+        en.getNamespaceByNumber(100).addAlias("AP");
+        en.getNamespaceByNumber(118).addAlias("RC");
+        assertThat(en.getNamespace("AP").getId()).isEqualTo(100);
+        assertThat(en.getNamespace("RC").getId()).isEqualTo(118);
+
+        en.getNamespaceByNumber(100).setCanonicalName("Portal");
+        assertThat(en.getNamespace("Portal").getId()).isEqualTo(100);
+        assertThat(en.getNamespaceByNumber(100).getPrimaryText()).isEqualTo("Appendix");
+
+        en.define(3000, "Custom");
+        assertThat(en.getNamespace("Custom_talk").getId()).isEqualTo(3001);
+        en.remove(3000);
+        assertThat(en.getNamespace("Custom")).isNull();
     }
 
-    @Test public void testCitationsNamespace() {
-        assertThat(namespace.getNamespace("Citations")).isEqualTo(namespace.CITATIONS);
-        assertThat(namespace.getContentspace("Citations_talk")).isEqualTo(namespace.CITATIONS);
-        assertThat(namespace.getNamespace("Citations_talk")).isEqualTo(namespace.CITATIONS_TALK);
+    @Test public void testGetNamespacesIsSorted() {
+        List<Integer> ids = new ArrayList<>();
+        for (NamespaceValue ns : Namespace.forSite(Locale.ENGLISH, "enwiktionary").getNamespaces()) {
+            ids.add(ns.getId());
+        }
+        assertThat(ids).isSorted().contains(-2, 0, 100, 1728, 2600).doesNotContain(126);
     }
 
-    @Test public void testSignGlossNamespace() {
-        assertThat(namespace.getNamespace("Sign_gloss")).isEqualTo(namespace.SIGN_GLOSS);
-        assertThat(namespace.getContentspace("Sign_gloss_talk")).isEqualTo(namespace.SIGN_GLOSS);
-        assertThat(namespace.getNamespace("Sign_gloss_talk")).isEqualTo(namespace.SIGN_GLOSS_TALK);
+    @Test public void testTalkAndSubjectFlags() {
+        assertThat(namespace.MEDIA.isSubject()).isTrue();
+        assertThat(namespace.SPECIAL.isTalk()).isFalse();
+        assertThat(namespace.TALK.isTalk()).isTrue();
+        assertThat(namespace.getNamespaceByNumber(101).isTalk()).isTrue();
+        assertThat(namespace.getNamespaceByNumber(101).hasSubpages()).isTrue();
+        assertThat(namespace.MAIN.isContent()).isTrue();
     }
 }

@@ -431,7 +431,7 @@ public class MwTitle implements MwInterface {
         table.set("isRedirect", EMPTYSTRING);
         table.set("subjectNsText", EMPTYSTRING);  // unused a priori (will be taken from the ns value)
         table.set("interwiki", interwiki.isnil() ? EMPTYSTRING : interwiki);
-        table.set("namespace", LuaValue.valueOf(nsValue.getCode().code)); // should be the namespace id
+        table.set("namespace", LuaValue.valueOf(nsValue.getId())); // should be the namespace id
         table.set("nsText", nsText == null ? LuaValue.EMPTYSTRING : LuaString.valueOf(nsText));
         table.set("text", title);
         table.set("id", title);

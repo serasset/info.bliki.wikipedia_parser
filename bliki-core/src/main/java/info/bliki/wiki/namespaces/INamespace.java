@@ -3,12 +3,74 @@ package info.bliki.wiki.namespaces;
 import info.bliki.wiki.filter.Encoder;
 import info.bliki.wiki.namespaces.Namespace.NamespaceValue;
 
+import java.util.Collection;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.ResourceBundle;
 
 /**
- * Mediawiki namespace for a specific language.
+ * The namespace table of a wiki: every namespace, identified by its number,
+ * with the names that resolve to it.
+ *
+ * <h2>Names, aliases and canonical name</h2>
+ * Each namespace ({@link INamespaceValue}) has three kinds of names:
+ * <ul>
+ * <li><b>Primary name</b> ({@link INamespaceValue#getPrimaryText()}): the
+ * name the wiki itself uses. Bliki writes it when it builds a title
+ * ({@link INamespaceValue#makeFullPagename(String)}), and Scribunto exposes it
+ * as <tt>mw.site.namespaces[id].name</tt>.</li>
+ * <li><b>Aliases</b> ({@link INamespaceValue#getAliases()}): every other name
+ * that resolves to the namespace. They are accepted when reading a title but
+ * never written.</li>
+ * <li><b>Canonical name</b> ({@link INamespaceValue#getCanonicalName()}): the
+ * language independent name, i.e. the English name for core namespaces. It is
+ * stable whatever the localisation or the site table, and Scribunto exposes it
+ * as <tt>mw.site.namespaces[id].canonicalName</tt>. It normally also resolves,
+ * as an alias, unless another namespace took that name.</li>
+ * </ul>
+ * {@link INamespaceValue#getTexts()} is the primary name followed by the
+ * aliases. Lookups ({@link #getNamespace(String)}) accept all of these names,
+ * ignoring case and treating <tt>'_'</tt> and <tt>' '</tt> alike. A name
+ * belongs to at most one namespace.
+ *
+ * <h2>Example: namespace 10 on fr.wiktionary</h2>
+ * <pre>
+ * Namespace fr = Namespace.forSite(Locale.FRENCH, "frwiktionary");
+ * fr.TEMPLATE.getPrimaryText();   // "Modèle"         (written in titles)
+ * fr.TEMPLATE.getAliases();       // ["Template", "T"]
+ * fr.TEMPLATE.getCanonicalName(); // "Template"
+ * fr.getNamespace("template");    // fr.TEMPLATE
+ * fr.TEMPLATE.makeFullPagename("X"); // "Modèle:X"
+ * </pre>
+ *
+ * <h2>Example: namespace 100 (wiki specific)</h2>
+ * <pre>
+ * new Namespace().getNamespaceByNumber(100);       // Portal (en.wikipedia default)
+ * Namespace en = Namespace.forSite(Locale.ENGLISH, "enwiktionary");
+ * NamespaceValue ap = en.getNamespaceByNumber(100);
+ * ap.getPrimaryText();        // "Appendix"
+ * ap.getCanonicalName();      // "Appendix" (the site name: there is no English default)
+ * en.getNamespace("Portal");  // null: the site table replaced the default
+ * </pre>
+ *
+ * <h2>Layers</h2>
+ * The table is built in this order; each layer can rename what the previous
+ * ones defined:
+ * <ol>
+ * <li>canonical English names of the core namespaces (primary = canonical),
+ * plus en.wikipedia defaults for some wiki specific ones (Portal, Draft, MOS);</li>
+ * <li>localisation (<tt>Messages_xx</tt>): the localised name becomes primary,
+ * English names stay as aliases;</li>
+ * <li>site table ({@link #applySiteNamespaces(Map)}): the site name becomes
+ * primary. Core namespaces keep their canonical name and previous names as
+ * aliases; wiki specific namespaces are replaced entirely (the site name is
+ * also their canonical name) and those absent from the table are removed;</li>
+ * <li>code: {@link #define(int, String)}, {@link #remove(int)},
+ * {@link INamespaceValue#setName(String)},
+ * {@link INamespaceValue#addAlias(String)},
+ * {@link INamespaceValue#setCanonicalName(String)}.</li>
+ * </ol>
  *
  * @see <a href="https://www.mediawiki.org/wiki/Manual:Namespace#Built-in_namespaces">Mediawiki - Manual:Namespace</a>
  * @see <a href="https://www.mediawiki.org/wiki/Extension_default_namespaces">Extension default namespaces</a>
@@ -18,7 +80,12 @@ import java.util.ResourceBundle;
  */
 public interface INamespace {
     /**
-     * Enum of all valid namespace codes.
+     * The core namespaces: those defined by the MediaWiki platform itself (see
+     * Defines.php), plus the ones of extensions that became standard
+     * (TimedMediaHandler, Scribunto). All other namespaces (Portal, Appendix,
+     * Draft, Reconstruction...) are wiki specific: they are only identified by
+     * their number and defined through {@link INamespace#define(int, String)}
+     * or {@link INamespace#applySiteNamespaces(java.util.Map)}.
      */
     public enum NamespaceCode {
         /**
@@ -108,79 +175,6 @@ public interface INamespace {
          */
         CATEGORY_TALK_NAMESPACE_KEY(15),
 
-        /**
-         * Wiktionary's "Thread".
-         */
-        THREAD_NAMESPACE_KEY(90),
-        /**
-         * Wiktionary's "Thread talk".
-         */
-        THREAD_TALK_NAMESPACE_KEY(91),
-
-        /**
-         * Wiktionary's "Summary".
-         */
-        SUMMARY_NAMESPACE_KEY(92),
-        /**
-         * Wiktionary's "Summary talk".
-         */
-        SUMMARY_TALK_NAMESPACE_KEY(93),
-
-        /**
-         * Portal pages.
-         */
-        PORTAL_NAMESPACE_KEY(100),
-
-        /**
-         * Talk pages for portal pages.
-         */
-        PORTAL_TALK_NAMESPACE_KEY(101),
-
-        /**
-         * Wiktionary's "Concordance".
-         */
-        CONCORDANCE_NAMESPACE_KEY(102),
-        CONCORDANCE_TALK_NAMESPACE_KEY(103),
-
-        /**
-         * Wiktionary's "Index".
-         */
-        INDEX_NAMESPACE_KEY(104),
-        INDEX_TALK_NAMESPACE_KEY(105),
-
-        /**
-         * Wiktionary's "Rhymes".
-         */
-        RHYMES_NAMESPACE_KEY(106),
-        RHYMES_TALK_NAMESPACE_KEY(107),
-
-        BOOK_NAMESPACE_KEY(108),
-        BOOK_TALK_NAMESPACE_KEY(109),
-
-        /**
-         * Wiktionary's "Thesaurus".
-         */
-        THESAURUS_NAMESPACE_KEY(110),
-        THESAURUS_TALK_NAMESPACE_KEY(111),
-
-        /**
-         * Wiktionary's "Citations".
-         */
-        CITATIONS_NAMESPACE_KEY(114),
-        CITATIONS_TALK_NAMESPACE_KEY(115),
-
-        /**
-         * Wiktionary's "Sign gloss".
-         */
-        SIGN_GLOSS_NAMESPACE_KEY(116),
-        SIGN_GLOSS_TALK_NAMESPACE_KEY(117),
-
-        DRAFT_NAMESPACE_KEY(118),
-        DRAFT_TALK_NAMESPACE_KEY(119),
-
-        EP_NAMESPACE_KEY(446),         // EP_NS
-        EP_TALK_NAMESPACE_KEY(447),    // EP_NS_TALK
-
         TIMEDTEXT_NAMESPACE_KEY(710),      // NS_TIMEDTEXT
         TIMEDTEXT_TALK_NAMESPACE_KEY(711), // NS_TIMEDTEXT_TALK
 
@@ -188,12 +182,7 @@ public interface INamespace {
          * Scribunto
          */
         MODULE_NAMESPACE_KEY(828),      // NS_MODULE
-        MODULE_TALK_NAMESPACE_KEY(829), // NS_MODULE_TALK
-
-        /**
-         * TOPIC
-         */
-        TOPIC_NAMESPACE_KEY(2600);
+        MODULE_TALK_NAMESPACE_KEY(829); // NS_MODULE_TALK
 
         /**
          * The integer number code of this namespace.
@@ -226,6 +215,19 @@ public interface INamespace {
         public boolean hasSubpages() {
             return wgNamespacesWithSubpages.contains(this);
         }
+
+        /**
+         * @return the core namespace with the given number or <tt>null</tt> if
+         *         the number is not a core namespace
+         */
+        public static NamespaceCode fromNumber(int number) {
+            for (NamespaceCode c : values()) {
+                if (c.code == number) {
+                    return c;
+                }
+            }
+            return null;
+        }
     }
 
     /**
@@ -236,21 +238,75 @@ public interface INamespace {
     public interface INamespaceValue {
 
         /**
-         * @return the (internal) integer code of this namespace
+         * @return the namespace number (always defined)
+         */
+        int getId();
+
+        /**
+         * @return the core namespace code of this namespace, or <tt>null</tt>
+         *         for wiki specific namespaces (use {@link #getId()} instead)
          */
         NamespaceCode getCode();
 
         /**
-         * Re-sets the texts used for this namespace. The first will be the
-         * primary text.
+         * Sets the primary name of this namespace (the one written in titles).
+         * The previous primary name becomes an alias. If the name belongs to
+         * another namespace, it is taken from it. The canonical name is not
+         * changed, unless the namespace had none.
+         * <pre>
+         * ns.TEMPLATE.setName("Modèle");
+         * // primary "Modèle", aliases ["Template", "T"], canonical "Template"
+         * </pre>
+         */
+        void setName(String name);
+
+        /**
+         * Redefines the canonical (language independent) name of this
+         * namespace. The name is also added as an alias, unless it already
+         * belongs to a namespace. The primary name is not changed.
+         * <pre>
+         * // en.wiktionary: 100 is "Appendix"
+         * appendix.setCanonicalName("Portal");
+         * // primary "Appendix", canonical "Portal", "Portal:X" resolves to 100
+         * </pre>
+         */
+        void setCanonicalName(String canonicalName);
+
+        /**
+         * @return every name except the primary one, i.e. names accepted when
+         *         reading a title but never written (MediaWiki's "aliases").
+         *         May contain the canonical name, e.g. <tt>["Template", "T"]</tt>
+         *         for primary <tt>"Modèle"</tt>.
+         */
+        List<String> getAliases();
+
+        /** Overrides the default value of {@link #isContent()}. */
+        void setContent(boolean content);
+
+        /** Overrides the default value of {@link #hasSubpages()}. */
+        void setSubpages(boolean subpages);
+
+        /** Overrides the default value of {@link #isCapitalized()}. */
+        void setCapitalized(boolean capitalized);
+
+        /**
+         * Replaces all names of this namespace: the first becomes the primary
+         * name, the others aliases. Previous names, English ones included, no
+         * longer resolve; the canonical name is not changed. Prefer
+         * {@link #setName(String)}, which keeps them.
          *
          * @param aliases
-         *            all aliases for the namespace
+         *            all names for the namespace, primary first
          */
         void setTexts(String... aliases);
 
         /**
-         * Adds a single alias to the namespace.
+         * Adds a name that resolves to this namespace without being written.
+         * Does nothing if the name already belongs to a namespace (this one or
+         * another): unlike {@link #setName(String)}, it never takes a name.
+         * <pre>
+         * appendix.addAlias("AP"); // "AP:X" resolves to Appendix:X
+         * </pre>
          *
          * @param alias
          *            the alias
@@ -258,20 +314,26 @@ public interface INamespace {
         void addAlias(String alias);
 
         /**
-         * Provided for convenience.
-         *
-         * @return the primary text for the namespace, i.e. the first value of
-         *         {@link #getTexts()}.
+         * @return the primary name, i.e. the first value of {@link #getTexts()}:
+         *         the name the wiki uses and that bliki writes in titles, e.g.
+         *         <tt>"Modèle"</tt> on fr.wiktionary, <tt>"Wiktionary"</tt> for
+         *         namespace 4 on en.wiktionary, <tt>""</tt> for the main namespace
          */
         String getPrimaryText();
 
         /**
-         * @return the canonical / english name
+         * @return the canonical name: the English name for core namespaces
+         *         (<tt>"Template"</tt>, <tt>"Project"</tt>), whatever the
+         *         localisation or site table; for wiki specific namespaces, the
+         *         first name they were defined with (e.g. the site name
+         *         <tt>"Appendix"</tt>) unless {@link #setCanonicalName(String)}
+         *         changed it. It may differ from {@link #getPrimaryText()}.
          */
         String getCanonicalName();
 
         /**
-         * @return the texts
+         * @return all names that resolve to this namespace in this order: the
+         *         primary name, then the aliases
          */
         List<String> getTexts();
 
@@ -491,15 +553,17 @@ public interface INamespace {
     public INamespaceValue getCategory_talk();
 
     /**
-     * The &quot;Portal&quot; namespace for the current language.
-     *
-     * @return the namespace
+     * @return namespace 100, which is wiki specific (Portal, Appendix, Annexe...)
+     * @deprecated use {@link #getNamespaceByNumber(int)}; may be <tt>null</tt>
      */
+    @Deprecated
     public INamespaceValue getPortal();
 
     /**
-     * The &quot;Portal talk&quot; namespace for the current language.
+     * @return namespace 101
+     * @deprecated use {@link #getNamespaceByNumber(int)}; may be <tt>null</tt>
      */
+    @Deprecated
     public INamespaceValue getPortal_talk();
 
     /**
@@ -534,6 +598,42 @@ public interface INamespace {
     public INamespaceValue getNamespaceByNumber(int numberCode);
 
     public ResourceBundle getResourceBundle();
+
+    /**
+     * @return all namespaces of this wiki, sorted by number
+     */
+    public Collection<? extends INamespaceValue> getNamespaces();
+
+    /**
+     * Creates the namespace with the given number, or renames it if it exists
+     * (see {@link INamespaceValue#setName(String)}). Creating a subject
+     * namespace (even number) also creates its talk namespace, named
+     * <tt>name + "_talk"</tt>, if it does not exist yet.
+     *
+     * @return the namespace
+     */
+    public INamespaceValue define(int id, String name);
+
+    /**
+     * Same as {@link #define(int, String)}, and sets the canonical name.
+     */
+    public INamespaceValue define(int id, String name, String canonicalName);
+
+    /**
+     * Removes the namespace with the given number and all its names.
+     */
+    public void remove(int id);
+
+    /**
+     * Applies the namespace table of a wiki (e.g. from the
+     * <tt>&lt;siteinfo&gt;</tt> of a dump): each local name becomes the primary
+     * name of its namespace, previous names stay as aliases, unknown numbers
+     * are created and wiki specific namespaces (not core) that are absent
+     * from the table are removed.
+     *
+     * @param localNames namespace number to local name
+     */
+    public void applySiteNamespaces(Map<Integer, String> localNames);
 
     /**
      * Get the Talk namespace.

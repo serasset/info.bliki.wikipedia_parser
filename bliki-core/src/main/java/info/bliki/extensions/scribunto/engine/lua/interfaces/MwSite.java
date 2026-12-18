@@ -1,8 +1,8 @@
 package info.bliki.extensions.scribunto.engine.lua.interfaces;
 
 import info.bliki.wiki.model.IWikiModel;
-import info.bliki.wiki.namespaces.INamespace;
-import info.bliki.wiki.namespaces.Namespace;
+import java.util.List;
+
 import org.luaj.vm2.LuaError;
 import org.luaj.vm2.LuaTable;
 import org.luaj.vm2.LuaValue;
@@ -87,7 +87,7 @@ public class MwSite implements MwInterface {
             public LuaValue call(LuaValue name) {
                 INamespaceValue ns = wikiModel.getNamespace().getNamespace(name.tojstring());
                 if (ns != null) {
-                    return LuaValue.valueOf(ns.getCode().code);
+                    return LuaValue.valueOf(ns.getId());
                 } else {
                     return FALSE;
                 }
@@ -124,16 +124,15 @@ public class MwSite implements MwInterface {
 
     private LuaTable namespaces() {
         LuaTable table = new LuaTable();
-        for (INamespace.NamespaceCode code : INamespace.NamespaceCode.values()) {
-            INamespaceValue namespaceValue = wikiModel.getNamespace().getNamespaceByNumber(code);
-            table.set(code.code, luaDataForNamespace(namespaceValue));
+        for (INamespaceValue namespaceValue : wikiModel.getNamespace().getNamespaces()) {
+            table.set(namespaceValue.getId(), luaDataForNamespace(namespaceValue));
         }
         return table;
     }
 
     private LuaTable luaDataForNamespace(INamespaceValue namespaceValue) {
         LuaTable ns = new LuaTable();
-        ns.set("id", namespaceValue.getCode().code);
+        ns.set("id", namespaceValue.getId());
         ns.set("name", namespaceValue.getPrimaryText().replace('_', ' '));
         ns.set("canonicalName", namespaceValue.getCanonicalName().replace('_', ' '));
         ns.set("hasSubpages", LuaValue.valueOf(namespaceValue.hasSubpages()));
@@ -146,26 +145,24 @@ public class MwSite implements MwInterface {
         ns.set("isTalk", LuaValue.valueOf(namespaceValue.isTalk()));
         ns.set("defaultContentModel", NIL);
 
-        LuaValue[] aliases = new LuaValue[namespaceValue.getTexts().size()-1];
-        for (int i=0; i<namespaceValue.getTexts().size()-1; i++) {
-            aliases[i] = toLuaString(namespaceValue.getTexts().get(i + 1));
+        List<String> aliases = namespaceValue.getAliases();
+        LuaValue[] luaAliases = new LuaValue[aliases.size()];
+        for (int i = 0; i < aliases.size(); i++) {
+            luaAliases[i] = toLuaString(aliases.get(i));
         }
-        ns.set("aliases", LuaValue.listOf(aliases));
+        ns.set("aliases", LuaValue.listOf(luaAliases));
 
-        if (namespaceValue.getCode().code >= INamespace.NamespaceCode.MAIN_NAMESPACE_KEY.code) {
-            if (namespaceValue.getContentspace() != null) {
-                ns.set("subject", namespaceValue.getContentspace().getCode().code);
-            }
-            ns.set("talk", namespaceValue.getTalkspace().getCode().code);
-            Namespace.NamespaceValue associated = namespaceValue.getAssociatedspace();
-            if (associated != null) {
-                ns.set("associated", associated.getCode().code);
-            } else {
-                ns.set("associated", NIL);
-            }
+        if (namespaceValue.getId() >= 0) {
+            ns.set("subject", idOrNil(namespaceValue.getContentspace()));
+            ns.set("talk", idOrNil(namespaceValue.getTalkspace()));
+            ns.set("associated", idOrNil(namespaceValue.getAssociatedspace()));
         } else {
-            ns.set("subject", namespaceValue.getCode().code);
+            ns.set("subject", namespaceValue.getId());
         }
         return ns;
+    }
+
+    private static LuaValue idOrNil(INamespaceValue namespaceValue) {
+        return namespaceValue == null ? NIL : LuaValue.valueOf(namespaceValue.getId());
     }
 }

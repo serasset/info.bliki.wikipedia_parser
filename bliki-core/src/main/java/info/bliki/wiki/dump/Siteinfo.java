@@ -1,9 +1,13 @@
 package info.bliki.wiki.dump;
 
+import info.bliki.wiki.namespaces.INamespace;
 import info.bliki.wiki.namespaces.Namespace;
 import info.bliki.wiki.namespaces.Namespace.NamespaceValue;
 
 import javax.annotation.Nullable;
+import java.util.Collections;
+import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * The site and namespace information found in the header of a Mediawiki dump
@@ -13,23 +17,38 @@ public class Siteinfo {
     private String base;
     private String generator;
     private String characterCase;
-    private final Namespace namespace;
+    private final Map<Integer, String> namespaceNames = new TreeMap<>();
+    private Namespace namespace;
 
     public Siteinfo() {
-        namespace = new Namespace();
     }
 
     public void addNamespace(String integerKey, String namespaceText) {
-        Integer key;
+        int key;
         try {
             key = Integer.parseInt(integerKey);
         } catch (NumberFormatException nfe) {
             throw new IllegalArgumentException("invalid key "+integerKey);
         }
-        final NamespaceValue nsValue = namespace.getNamespaceByNumber(key);
-        if (nsValue != null) {
-            nsValue.setTexts(namespaceText == null ? "" : namespaceText);
-        }
+        namespaceNames.put(key, namespaceText == null ? "" : namespaceText);
+        namespace = null;
+    }
+
+    /**
+     * @return the namespace table of the site (number to local name), as read
+     *         from the dump
+     */
+    public Map<Integer, String> getNamespaceNames() {
+        return Collections.unmodifiableMap(namespaceNames);
+    }
+
+    /**
+     * Applies the namespace table of this site to the given namespaces (e.g.
+     * the one of a localised WikiModel), see
+     * {@link INamespace#applySiteNamespaces(Map)}.
+     */
+    public void applyTo(INamespace ns) {
+        ns.applySiteNamespaces(namespaceNames);
     }
 
     /**
@@ -41,16 +60,22 @@ public class Siteinfo {
      * @param key
      * @return <code>null</code> if no namespace is defined for the given key.
      */
-    public String getNamespace(Integer key) {
-        return namespace.getNamespaceByNumber(key).getPrimaryText();
+    @Nullable public String getNamespace(Integer key) {
+        final NamespaceValue ns = getNamespace().getNamespaceByNumber(key);
+        return ns == null ? null : ns.getPrimaryText();
     }
 
     /**
-     * Gets the full namespace mappings.
+     * Gets the full namespace mappings: the default namespaces with the site
+     * table applied.
      *
      * @return the namespace object
      */
     public Namespace getNamespace() {
+        if (namespace == null) {
+            namespace = new Namespace();
+            applyTo(namespace);
+        }
         return namespace;
     }
 
@@ -65,8 +90,8 @@ public class Siteinfo {
      *         namespace.
      */
     @Nullable public Integer getIntegerNamespace(String namespace) {
-        final Namespace.NamespaceValue ns = this.namespace.getNamespace(namespace);
-        return ns == null ? null : ns.getCode().code;
+        final NamespaceValue ns = getNamespace().getNamespace(namespace);
+        return ns == null ? null : ns.getId();
     }
 
     /**

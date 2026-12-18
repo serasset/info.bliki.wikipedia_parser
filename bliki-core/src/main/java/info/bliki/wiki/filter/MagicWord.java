@@ -374,7 +374,7 @@ public class MagicWord {
             case MAGIC_NAMESPACENUMBER: {
                 final INamespaceValue namespaceHelper = getNamespaceHelper(parameter, model);
                 if (namespaceHelper != null) {
-                  return namespaceHelper.getCode().code.toString();
+                  return Integer.toString(namespaceHelper.getId());
                 } else {
                     return null;
                 }
@@ -566,7 +566,7 @@ public class MagicWord {
      */
     protected static String getTalkspace(String parameter, IWikiModel model) {
         INamespaceValue namespace = getNamespaceHelper(parameter, model);
-        if (namespace != null) {
+        if (namespace != null && namespace.getTalkspace() != null) {
             return namespace.getTalkspace().toString();
         } else {
             return "";
@@ -586,7 +586,7 @@ public class MagicWord {
      */
     protected static String getSubjectSpace(String parameter, IWikiModel model) {
         INamespaceValue namespace = getNamespaceHelper(parameter, model);
-        if (namespace != null) {
+        if (namespace != null && namespace.getContentspace() != null) {
             return namespace.getContentspace().toString();
         } else {
             return "";

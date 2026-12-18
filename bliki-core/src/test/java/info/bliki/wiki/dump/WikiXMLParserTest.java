@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -49,5 +50,22 @@ public class WikiXMLParserTest {
         assertThat(main.getCanonicalName()).isEqualTo("");
         final Namespace.NamespaceValue topic = siteinfo.getNamespace().getNamespaceByNumber(2600);
         assertThat(topic.getCanonicalName()).isEqualTo("Topic");
+
+        // the whole site table is kept, including non-core numbers
+        assertThat(siteinfo.getNamespaceNames()).hasSize(31).containsEntry(446, "Education Program");
+        assertThat(siteinfo.getIntegerNamespace("Education Program talk")).isEqualTo(447);
+        // site names are primary, canonical names stay as aliases
+        Namespace ns = siteinfo.getNamespace();
+        assertThat(ns.PROJECT.getPrimaryText()).isEqualTo("Wikipedia");
+        assertThat(ns.getNamespace("Project")).isSameAs(ns.PROJECT);
+        assertThat(siteinfo.getIntegerNamespace("Template_talk")).isEqualTo(11);
+        assertThat(siteinfo.getIntegerNamespace("MOS")).isNull();
+
+        // applied to a localised table
+        Namespace fr = new Namespace(Locale.FRENCH);
+        siteinfo.applyTo(fr);
+        assertThat(fr.TEMPLATE.getPrimaryText()).isEqualTo("Template");
+        assertThat(fr.getNamespace("Modèle")).isSameAs(fr.TEMPLATE);
+        assertThat(fr.getNamespace("Book").getId()).isEqualTo(108);
     }
 }
